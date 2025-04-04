@@ -348,11 +348,9 @@ static void toplevel_apndb_start(GMarkupParseContext *context,
 		if (g_strcmp0(protocol, "IP") == 0) {
 			proto = OFONO_GPRS_PROTO_IP;
 		} else if (g_strcmp0(protocol, "IPV6") == 0) {
-			/* TODO: Use OFONO_GPRS_PROTO_IPV6 when supported */
-			proto = OFONO_GPRS_PROTO_IP;
+			proto = OFONO_GPRS_PROTO_IPV6;
 		} else if (g_strcmp0(protocol, "IPV4V6") == 0) {
-			/* TODO: Use OFONO_GPRS_PROTO_IPV4V6 when supported */
-			proto = OFONO_GPRS_PROTO_IP;
+			proto = OFONO_GPRS_PROTO_IPV4V6;
 		} else {
 			ofono_error("%s: APN %s has invalid protocol=%s"
 					"attribute", __func__, carrier,
@@ -406,6 +404,13 @@ static void toplevel_apndb_start(GMarkupParseContext *context,
 		DBG("Skipping %s context; types: %s",
 					apn, types ? types : "(null)");
 		return;
+	}
+
+	/* TODO: remove when IPv6 is supported on Ubuntu Touch:
+	   - NetworkManager oFono integration needs IPv6 handling implemented
+	   - Need a way to prevent mobile data from being used if Wi-Fi is IPv4 only */
+	if (type != OFONO_GPRS_CONTEXT_TYPE_IMS) {
+		proto = OFONO_GPRS_PROTO_IP;
 	}
 
 	ap = g_try_new0(struct apndb_provision_data, 1);
