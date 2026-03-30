@@ -1,0 +1,2 @@
+# We dont build libhybris for debian (yet)
+devel-debian

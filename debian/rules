@@ -9,10 +9,22 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 # see ENVIRONMENT in dpkg-buildflags(1)
 export DEB_CFLAGS_MAINT_APPEND = -Werror -Wall -pedantic -Wno-error=pedantic -Wno-error=variadic-macros
 
+# ofono-apndb-plugin (upstream ofono variant) is only built for ofono <= 2.3.
+# For ofono >= 2.4 the package is dropped; only -sailfish and -ubports are built.
+# This is due to upstream change dropping the provision api.
+OFONO_VER := $(shell dpkg-query -W -f='$${Version}' ofono-dev 2>/dev/null || echo 0)
+OFONO_NEW := $(shell dpkg --compare-versions "$(OFONO_VER)" ge "2.4" && echo yes || echo no)
+
+ifeq ($(OFONO_NEW),yes)
+OFONO_PKGS := ofono-sailfish ofono-ubports
+DH_EXTRA_ARGS := -Nofono-apndb-plugin
+else
 OFONO_PKGS := ofono ofono-sailfish ofono-ubports
+DH_EXTRA_ARGS :=
+endif
 
 %:
-	dh $@
+	dh $@ $(DH_EXTRA_ARGS)
 
 override_dh_auto_clean:
 	set -e; \
