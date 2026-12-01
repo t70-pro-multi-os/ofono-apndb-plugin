@@ -179,6 +179,94 @@ static GSList *merge_apn_lists(GSList *custom_apns, GSList *base_apns)
 	return base_apns;
 }
 
+/*
+ * Many carriers in LineageOS's apns-conf.xml, as in Android's, have one APN
+ * of type "default,mms,supl,..." with the MMSC and MMS proxy, and none of
+ * type "mms". determine_apn_type() makes such an APN an internet one only,
+ * so oFono got no MMS context from it (Sailfish's oFono then stores an
+ * empty one for the modem's MMS context type) and MMS never worked. Add an
+ * MMS APN with the settings of the first such APN, right after it, unless
+ * there is an APN of type MMS, which wins.
+ */
+static GSList *add_mms_from_combined_apn(GSList *apns)
+{
+	GSList *l;
+	GSList *combined = NULL;
+	struct apndb_provision_data *ap;
+	struct apndb_provision_data *mms;
+
+	for (l = apns; l; l = l->next) {
+		ap = l->data;
+
+		if (ap->gprs_data.type == OFONO_GPRS_CONTEXT_TYPE_MMS) {
+			DBG("MMS APN %s found", ap->gprs_data.apn);
+			return apns;
+		}
+
+		if (combined == NULL && ap->mms_capable == TRUE)
+			combined = l;
+	}
+
+	if (combined == NULL)
+		return apns;
+
+	ap = combined->data;
+
+	mms = g_try_new0(struct apndb_provision_data, 1);
+	if (mms == NULL) {
+		ofono_error("%s: out-of-memory trying to provision MMS APN - %s",
+				__func__, ap->gprs_data.name);
+		return apns;
+	}
+
+	/*
+	 * The oFono variant's fields as they are; the parser sets no pointer
+	 * other than the strings duplicated here.
+	 */
+	mms->gprs_data = ap->gprs_data;
+	mms->gprs_data.type = OFONO_GPRS_CONTEXT_TYPE_MMS;
+	mms->gprs_data.name = g_strdup(ap->gprs_data.name);
+	mms->gprs_data.apn = g_strdup(ap->gprs_data.apn);
+	mms->gprs_data.username = g_strdup(ap->gprs_data.username);
+	mms->gprs_data.password = g_strdup(ap->gprs_data.password);
+	mms->gprs_data.message_proxy = g_strdup(ap->gprs_data.message_proxy);
+	mms->gprs_data.message_center = g_strdup(ap->gprs_data.message_center);
+	mms->mvno = ap->mvno;
+
+	DBG("MMS APN %s from combined APN %s", mms->gprs_data.apn,
+				mms->gprs_data.name);
+
+	return g_slist_insert_before(apns, combined->next, mms);
+}
+
+/*
+ * Whether Android's comma-separated APN type list covers @wanted. As in
+ * Android, an APN with no type list, or with type "*", serves every type.
+ */
+static gboolean apn_types_cover(const char *types, const char *wanted)
+{
+	gchar **list;
+	gboolean found = FALSE;
+	unsigned int i;
+
+	if (types == NULL || *types == '\0')
+		return TRUE;
+
+	list = g_strsplit(types, ",", -1);
+
+	for (i = 0; list[i] != NULL && found == FALSE; i++) {
+		const char *type = g_strstrip(list[i]);
+
+		if (g_strcmp0(type, "*") == 0 ||
+				g_ascii_strcasecmp(type, wanted) == 0)
+			found = TRUE;
+	}
+
+	g_strfreev(list);
+
+	return found;
+}
+
 static enum ofono_gprs_context_type determine_apn_type(const char *types)
 {
 	/*
@@ -453,6 +541,16 @@ static void toplevel_apndb_start(GMarkupParseContext *context,
 
 	ap->gprs_data.proto = proto;
 
+	/*
+	 * Android uses an APN for each of its types: an entry of type
+	 * "default,mms,..." also carries its carrier's MMS settings. Note
+	 * it, for add_mms_from_combined_apn().
+	 */
+	if (type == OFONO_GPRS_CONTEXT_TYPE_INTERNET &&
+			ap->gprs_data.message_center != NULL &&
+			apn_types_cover(types, "mms"))
+		ap->mms_capable = TRUE;
+
 	if (mvnotype != NULL) {
 		ap->mvno = TRUE;
 		apndb->mvno_found = TRUE;
@@ -547,6 +645,9 @@ GSList *ubuntu_apndb_lookup_apn(const char *mcc, const char *mnc,
 	 *
 	 * Merge both lists, any custom apns that match the type
 	 * and apn fields of a /system apn replace it.
+	 *
+	 * With no mms apn in the result, the first internet apn
+	 * whose types include mms is added for mms too.
 	 */
 
 	custom_apndb.match_mcc = mcc;
@@ -604,5 +705,5 @@ GSList *ubuntu_apndb_lookup_apn(const char *mcc, const char *mnc,
 
 	merged_apns = merge_apn_lists(custom_apndb.apns, apndb.apns);
 
-	return merged_apns;
+	return add_mms_from_combined_apn(merged_apns);
 }

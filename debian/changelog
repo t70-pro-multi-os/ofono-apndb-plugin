@@ -1,3 +1,23 @@
+ofono-apndb-plugin (0.20230719~20260330221015.5~8585296+ubports26.04.1+t70pro1) resolute; urgency=medium
+
+  * Provision the MMS context from an APN of combined types. Many carriers
+    in LineageOS's apns-conf.xml (about 110 of its 1064 MCC/MNC pairs, the
+    three Korean carriers among them) have a single APN of type
+    "default,mms,supl,..." with the MMSC and MMS proxy and none of type
+    "mms". It became the internet context only, Sailfish's oFono stored an
+    empty MMS context in its place, and MMS never downloaded: nuntium
+    activated that context and found no MMSC. The first such APN now also
+    serves as the MMS APN (APN, MMSC, proxy:port), unless the carrier has
+    an APN of type "mms", which wins.
+  * Sailfish oFono variant: oFono keeps stored contexts as they are and
+    provisions only the context types a SIM's store lacks. Once for each
+    SIM's store, when the plugin loads, remove an MMS context with no APN,
+    MMSC, proxy, user name or password (nothing anyone has set), so that
+    oFono provisions it again when the SIM is next used;
+    ApndbProvisionVersion=1 in the store's Settings group marks it done.
+
+ -- lexia lim <limlexia@gmail.com>  Tue, 01 Dec 2026 16:32:50 +0900
+
 ofono-apndb-plugin (0.20230719) UNRELEASED; urgency=medium
 
   * Initial Release.

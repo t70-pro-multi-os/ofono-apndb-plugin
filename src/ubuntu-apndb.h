@@ -24,6 +24,11 @@
 struct apndb_provision_data {
 	struct ofono_gprs_provision_data gprs_data;
 	gboolean mvno;
+	/*
+	 * An internet APN whose types also cover MMS ("default,mms,...",
+	 * "*" or no type) and which has an MMSC.
+	 */
+	gboolean mms_capable;
 };
 
 void ubuntu_apndb_ap_free(gpointer data);

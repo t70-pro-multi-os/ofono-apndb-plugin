@@ -13,6 +13,12 @@ option(
     FALSE
 )
 
+option(
+    SAILFISH_API
+    "Whether oFono variant is Sailfish's (ofono_storage_dir(), an empty context for each unprovisioned context type)"
+    FALSE
+)
+
 find_package(PkgConfig REQUIRED)
 
 pkg_check_modules(GLIB REQUIRED glib-2.0)
@@ -62,6 +68,12 @@ target_compile_definitions(apndbplugin PRIVATE
 if (UBUNTU_API)
     target_compile_definitions(apndbplugin PRIVATE
         UBUNTU_API
+    )
+endif ()
+
+if (SAILFISH_API)
+    target_compile_definitions(apndbplugin PRIVATE
+        SAILFISH_API
     )
 endif ()
 

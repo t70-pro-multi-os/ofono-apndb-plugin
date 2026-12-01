@@ -36,8 +36,11 @@ override_dh_auto_configure:
 	set -e; \
 	for pkg in $(OFONO_PKGS); do \
 		mkdir -p debian/build-$$pkg debian/install-$$pkg; \
+		api_flag=""; \
 		if [ "$$pkg" = ofono-ubports ]; then \
 			api_flag="-DUBUNTU_API=ON"; \
+		elif [ "$$pkg" = ofono-sailfish ]; then \
+			api_flag="-DSAILFISH_API=ON"; \
 		fi; \
 		dh_auto_configure -B debian/build-$$pkg -- \
 			-DOFONO_PKG=$$pkg \
